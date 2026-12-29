@@ -52,7 +52,7 @@ With CommonJS, use `const { mortgageCalculator } = require("@jdizm/finance-calcu
 
 Pass a rate as a percentage: `6` means 6%. For a rate below 1%, read [Rates below 1%](#rates-below-1) first.
 
-Most functions throw an error for a value that is out of range, such as a negative deposit. `compoundInterestPerPeriod` accepts even negative amounts. No function refuses `NaN`, which an empty form field can give. Make sure that each value is a valid number before you call a function.
+Most functions throw an error for a value that is out of range, such as a negative deposit. `compoundInterestPerPeriod` accepts even negative amounts. Do not rely on a function to catch `NaN`, which an empty form field can give. Some return `NaN` or a wrong result without an error. Make sure that each value is a valid number before you call a function.
 
 ## Examples
 
