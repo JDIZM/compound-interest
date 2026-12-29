@@ -9,7 +9,7 @@ It is for developers who want these figures in an app and do not want to write t
 
 Try it on the demo site: [financecalculator.dev](https://www.financecalculator.dev/) ([source](https://github.com/JDIZM/finance-calculator)).
 
-**Status:** published on npm as `@jdizm/finance-calculator`. The [changelog](CHANGELOG.md) lists each release. Read the [known problems](#known-problems) before you use `compoundInterestPerPeriod`.
+**Status:** published on npm as `@jdizm/finance-calculator`. The [releases](https://github.com/JDIZM/compound-interest/releases) list each version. Read the [known problems](#known-problems) before you use `compoundInterestPerPeriod`.
 
 The results are estimates. The library does not include tax or fees, and it does not give financial advice.
 
@@ -52,7 +52,7 @@ With CommonJS, use `const { mortgageCalculator } = require("@jdizm/finance-calcu
 
 Pass a rate as a percentage: `6` means 6%. For a rate below 1%, read [Rates below 1%](#rates-below-1) first.
 
-Most invalid input throws an error, such as a negative deposit. Catch it if the values come from a form.
+Most functions throw an error for invalid input, such as a negative deposit. Catch it if the values come from a form. `compoundInterestPerPeriod` does not look for invalid numbers, so test them before you call it.
 
 ## Examples
 
@@ -121,6 +121,7 @@ For a loan that you pay back, set `debtRepayment.type` to `"repayment"`.
 | `currentPositionInYears` | Optional. The year that `currentBalance` reports |
 | `amountPerAnnum` | For `"contribution"`: the total that you add in a year |
 | `accrualOfPaymentsPerAnnum` | For `"contribution"`: set it to `true` to earn interest on the added payments. Without it, only the principal earns interest |
+| `contributionPerAnnumChange` | Do not use it yet. Read [Yearly rise in contributions](#yearly-rise-in-contributions) |
 | `debtRepayment` | For `"debtRepayment"`: the `interestRate` of the loan, and its `type` |
 
 If `accrualOfPaymentsPerAnnum` is `true`, interest compounds each period. If not, it compounds once a year.
@@ -213,11 +214,15 @@ The default `withdrawalRate` is `4`.
 
 `compoundInterestPerPeriod` and the interest-only mortgage read a rate below `1` as a decimal, so `0.5` means 50%. For 0.5%, pass `0.005`.
 
-The other functions always read a percentage, so for them `0.5` means 0.5%.
+The other functions always read a percentage, so for them `0.5` means 0.5%. The `interestRate` of a `"repayment"` loan in `debtRepayment` is also always a percentage.
 
 ### Yearly rise in contributions
 
 Do not use `contributionPerAnnumChange` with more than one payment a year. From the second year it raises the payment in every period, when it must do so once a year. The result is much too high. `totalInvestment` is also wrong when you set this option.
+
+### Monthly payment of a loan
+
+For a `"repayment"` loan, `monthlyRepaymentAmount` is correct only when `paymentsPerAnnum` is `12`. The default is `1`, and it gives a figure that is much too high.
 
 ### Type errors about vite
 
