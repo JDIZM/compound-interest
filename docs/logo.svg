@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Finance Calculator">
+  <rect width="64" height="64" fill="#1a1a1d" rx="13"/>
+  <path fill="#fafafa" d="M10 40h12v14H12a2 2 0 0 1-2-2zM26 40h12v14H26zM42 40h12v12a2 2 0 0 1-2 2H42z"/>
+  <path fill="#ffc832" d="M10 32h12v5H10zM26 28h12v9H26zM42 24h12v13H42z"/>
+  <path fill="#e85b46" d="M26 21h12v4H26zM42 10h12v11H42z"/>
+</svg>
