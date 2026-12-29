@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="" width="96">
+
 # Finance Calculator
 
 [![npm version](https://img.shields.io/npm/v/@jdizm/finance-calculator)](https://www.npmjs.com/package/@jdizm/finance-calculator)
