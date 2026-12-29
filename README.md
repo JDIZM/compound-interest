@@ -1,254 +1,242 @@
-# @jdizm/finance-calculator
+# Finance Calculator
 
-A TypeScript finance library for compound interest, mortgage, savings goal, early mortgage payoff, and FIRE number calculations. Client + server, dual ESM/CJS.
+[![npm version](https://img.shields.io/npm/v/@jdizm/finance-calculator)](https://www.npmjs.com/package/@jdizm/finance-calculator)
+[![Tests](https://github.com/JDIZM/compound-interest/actions/workflows/node.yml/badge.svg)](https://github.com/JDIZM/compound-interest/actions/workflows/node.yml)
 
-### Features
+A TypeScript library for compound interest, mortgages, savings goals, early mortgage payoff and FIRE numbers. FIRE means "financial independence, retire early".
 
-Calculate the future value of a present lump sum with contributions, debt repayment or mortgage. Compounds interest per period and returns rich per-period data suitable for charting.
+It is for developers who want these figures in an app and do not want to write the formulas. It works in the browser and in Node.js 20 or newer. It has no runtime dependencies.
 
-For example, if you invest $1,000 today at a 7% annual interest rate, how much will $1,000 be worth invested for 10 years? Or: how much per month do I need to save to hit £100k in 10 years? Or: what's my FIRE number on £40k/year spend?
+Try it on the demo site: [financecalculator.dev](https://www.financecalculator.dev/) ([source](https://github.com/JDIZM/finance-calculator)).
 
-#### Compound Interest
+**Status:** published on npm as `@jdizm/finance-calculator`. The [changelog](CHANGELOG.md) lists each release. Read the [known problems](#known-problems) before you use `compoundInterestPerPeriod`.
 
-- [x] 1. calculate compound interest of a lump sum over time
-- [x] 2. calculate compound interest with additional contributions and annual contribution adjustments
-- [x] 3. calculate compound interest with interest only payments towards the principal borrowed
-- [x] 4. calculate compound interest with repayments towards the principal
+The results are estimates. The library does not include tax or fees, and it does not give financial advice.
 
-#### Mortgage
-
-- [x] 1. calculate mortgage - repayment
-- [x] 2. calculate mortgage - interest only
-- [x] 3. simulate early mortgage payoff with extra monthly + lump sum payments (v1.5.0)
-
-#### Savings goal (v1.5.0)
-
-- [x] 1. solve for monthly contribution needed to reach a target by a date
-- [x] 2. solve for years needed at a given monthly contribution
-
-#### FIRE (v1.5.0)
-
-- [x] 1. calculate FIRE number from annual spend + withdrawal rate
-- [x] 2. solve for years to FIRE given savings, contributions, and return rate
-
-### Installation
-
-This library will work both client and server side, it is bundled using [esbuild](https://esbuild.github.io/) and is written in TypeScript.
-
-If this package is being used on the server then it requires `node 18` and above however it exports for both `CJS` and `ESM`.
+## Install
 
 ```bash
 npm install @jdizm/finance-calculator
 ```
 
-### Usage
+The package has ES module and CommonJS builds, and its own types.
 
-Importing the library:
-
-```js
-// CommonJS
-const {
-  compoundInterestPerPeriod,
-  mortgageCalculator,
-  solveContributionForGoal,
-  solveYearsToGoal,
-  earlyMortgagePayoff,
-  fireNumber,
-  yearsToFire,
-} = require("@jdizm/finance-calculator");
-```
-
-```js
-// ESM
-import {
-  compoundInterestPerPeriod,
-  mortgageCalculator,
-  solveContributionForGoal,
-  solveYearsToGoal,
-  earlyMortgagePayoff,
-  fireNumber,
-  yearsToFire,
-} from "@jdizm/finance-calculator";
-```
-
-#### Mortgage Calculator
+## Quick start
 
 ```ts
-// example interest only mortgage repayment
-const result = mortgageCalculator(
-  {
-    homeValue: 150_000,
-    deposit: 15_000,
-    interestRate: 6,
-    years: 25
-  },
-  "interestOnly"
+import { mortgageCalculator } from "@jdizm/finance-calculator";
+
+const mortgage = mortgageCalculator(
+  { homeValue: 150_000, deposit: 15_000, interestRate: 6, years: 25 },
+  "repayment"
 );
+
+if ("monthlyRepayment" in mortgage) console.log(mortgage.monthlyRepayment); // 869.81
 ```
 
-#### Compound Interest Calculator
+The `in` test tells TypeScript which kind of mortgage came back. In JavaScript, you can leave it out.
+
+With CommonJS, use `const { mortgageCalculator } = require("@jdizm/finance-calculator")`.
+
+## What it calculates
+
+| Function | What it gives you |
+| --- | --- |
+| [`compoundInterestPerPeriod`](#compound-interest) | The balance and interest of a lump sum, regular payments or borrowed money, for each period |
+| [`mortgageCalculator`](#mortgage) | The monthly payment of a repayment or interest-only mortgage |
+| [`solveContributionForGoal`](#savings-goal) | The monthly payment that you need to reach a target |
+| [`solveYearsToGoal`](#savings-goal) | The years that you need to reach a target |
+| [`earlyMortgagePayoff`](#early-mortgage-payoff) | The months and interest that you save with extra payments |
+| [`fireNumber`](#fire-number) | The savings target for a yearly spend |
+| [`yearsToFire`](#fire-number) | The years that you need to reach that target |
+
+Pass a rate as a percentage: `6` means 6%. For a rate below 1%, read [Rates below 1%](#rates-below-1) first.
+
+Most invalid input throws an error, such as a negative deposit. Catch it if the values come from a form.
+
+## Examples
+
+### Compound interest
+
+A lump sum of 500 at 3.4% for 2 years:
 
 ```ts
-// calculate a lump sum over 2 years
+import { compoundInterestPerPeriod } from "@jdizm/finance-calculator";
+
 const lumpSum = compoundInterestPerPeriod({
   type: "lumpSum",
   principal: 500,
   rate: 3.4,
   years: 2,
-  paymentsPerAnnum: 12 // displays monthly interest balance
+  paymentsPerAnnum: 12
 });
 
- // calculate a lump sum over 2 years with additional contributions of 500 per month with 2% adjustment every year
-const additionalContributions = compoundInterestPerPeriod({
+lumpSum.endBalance; // 534.578
+lumpSum.interestPerAnnum; // about [17, 17.58]
+lumpSum.interestMatrix.get("1"); // the balance after each month of year 1
+```
+
+The same lump sum, with 500 more each month:
+
+```ts
+const regular = compoundInterestPerPeriod({
   type: "contribution",
   principal: 500,
   rate: 3.4,
   years: 2,
   paymentsPerAnnum: 12,
   amountPerAnnum: 6_000,
-  contributionPerAnnumChange: 2,
   accrualOfPaymentsPerAnnum: true
 });
 
-// example interest only payment that compounds at 4% per annum
-// with an interest rate of 6% on a principal of 250,000
-const interestOnly = compoundInterestPerPeriod({
+regular.endBalance; // 12969.51
+regular.totalInvestment; // 12500
+```
+
+Borrow 250,000 at 6% interest-only, and invest it at 4%:
+
+```ts
+const borrowed = compoundInterestPerPeriod({
   type: "debtRepayment",
   principal: 250_000,
   rate: 4,
   years: 25,
   paymentsPerAnnum: 12,
-  debtRepayment: {
-    interestRate: 6,
-    type: "interestOnly"
-  }
+  debtRepayment: { interestRate: 6, type: "interestOnly" }
 });
 
-// example debtRepayment that compounds at 4% per annum
-// with an interest rate of 6% on a principal of 150,000
-const repayment = compoundInterestPerPeriod({
-  type: "debtRepayment",
-  principal: 150_000,
-  rate: 4,
-  years: 25,
-  paymentsPerAnnum: 12,
-  debtRepayment: {
-    interestRate: 6,
-    type: "repayment"
-  }
-});
+borrowed.endBalance; // about 666459.08
+borrowed.totalInvestment; // 375000, the interest that you pay on the loan
 ```
 
-##### Options
+For a loan that you pay back, set `debtRepayment.type` to `"repayment"`.
 
-- `type: 'lumpSum' | 'contribution' | 'debtRepayment` - the type of investment to calculate
-- `principal: number` The initial amount invested or borrowed
-- `rate: number` The interest rate (or growth rate) per annum
-- `years: number` The number of years invested
-- `paymentsPerAnnum: number` The number of contribution payments per annum (eg 12 for monthly) will be used to show the interest balance per period. So if you want the interest to show monthly for each year then make sure you define the paymentsPerAnnum as 12.
-- `currentPositionInYears: number` The current position in years (eg 2 for the second year of the investment)
+| Option | Meaning |
+| --- | --- |
+| `type` | `"lumpSum"`, `"contribution"` or `"debtRepayment"` |
+| `principal` | The first amount that you invest or borrow |
+| `rate` | The growth rate for each year |
+| `years` | A whole number of years |
+| `paymentsPerAnnum` | The periods in a year, such as `12` for months. The default is `1` |
+| `currentPositionInYears` | Optional. The year that `currentBalance` reports |
+| `amountPerAnnum` | For `"contribution"`: the total that you add in a year |
+| `accrualOfPaymentsPerAnnum` | For `"contribution"`: set it to `true` to earn interest on the added payments. Without it, only the principal earns interest |
+| `debtRepayment` | For `"debtRepayment"`: the `interestRate` of the loan, and its `type` |
 
-###### Contribution Options
+If `accrualOfPaymentsPerAnnum` is `true`, interest compounds each period. If not, it compounds once a year.
 
-- `amountPerAnnum: number` The amount of contributions per annum (eg 6_000 for 500 per month)
-- `accrualOfPaymentsPerAnnum: boolean` If provided payments accrue interest per annum; Otherwise interest is only accrued on the principal payment.
-- `contributionPerAnnumChange: number` Changes of annual contribution in percents (to adjust contribution according inflation rates, good for long investments)
+### Mortgage
 
-###### Debt Repayment Options
-
-- `debtRepayment: object` if provided this denotes that the principal is borrowed.
-
-It will calculate the monthly interest payments for a given interest rate and principal borrowed.
-
-- `interestRate: number` - the interest rate of borrowing
-- `type: "interestOnly"` // this is the default
-
-##### Investment Types
-
-What are investment types? These are used to calculate the final results:
-
-1. lumpSum - a single investment calculated over a period of time
-2. debtRepayment - a borrowed investment calculated over a period of time with a decreasing principal or interest only payments
-3. contribution - a single investment calculated over a period of time with additional contribution
-
-#### Savings Goal Calculator (v1.5.0)
-
-Solve for either the monthly contribution needed to reach a target or the years required given a contribution. Uses the future-value-of-annuity formula.
+The [quick start](#quick-start) shows a repayment mortgage. For interest-only:
 
 ```ts
-// How much per month to reach £100k in 10 years at 6% with £5k seed?
-const result = solveContributionForGoal({
+const interestOnly = mortgageCalculator(
+  { homeValue: 150_000, deposit: 15_000, interestRate: 6, years: 25 },
+  "interestOnly"
+);
+
+if ("interestPayments" in interestOnly) console.log(interestOnly.interestPayments.monthly); // 675
+```
+
+### Savings goal
+
+```ts
+import { solveContributionForGoal, solveYearsToGoal } from "@jdizm/finance-calculator";
+
+const goal = solveContributionForGoal({
   target: 100_000,
   years: 10,
   annualRate: 6,
-  startingBalance: 5_000,
+  startingBalance: 5_000
 });
-// -> { contributionPerMonth: 609.39, totalContributions: 78_126, interestEarned: 16_874, ... }
 
-// How many years to reach £100k at £500/mo?
-const years = solveYearsToGoal({
+goal.contributionPerMonth; // 554.69
+goal.totalContributions; // 66563.37
+goal.interestEarned; // 28436.63
+
+solveYearsToGoal({
   target: 100_000,
   contributionPerMonth: 500,
   annualRate: 7,
-  startingBalance: 5_000,
-});
-// -> 12.44
+  startingBalance: 5_000
+}); // 10.27
 ```
 
-#### Early Mortgage Payoff (v1.5.0)
+Interest compounds each month. To change that, set `compoundingPerYear`.
 
-Simulate extra monthly payments and one-off lump sums against a standard repayment mortgage. Returns months + interest saved plus a per-month schedule.
+### Early mortgage payoff
+
+An extra 200 each month, and one payment of 10,000 in month 24:
 
 ```ts
-const result = earlyMortgagePayoff({
+import { earlyMortgagePayoff } from "@jdizm/finance-calculator";
+
+const early = earlyMortgagePayoff({
   homeValue: 300_000,
   deposit: 30_000,
   interestRate: 5,
   years: 25,
   extraMonthly: 200,
-  lumpSums: [{ month: 24, amount: 10_000 }],
+  lumpSums: [{ month: 24, amount: 10_000 }]
 });
-// -> {
-//   baselineMonths: 300, baselineTotalInterest, newMonths,
-//   monthsSaved, interestSaved, baseMonthlyPayment, schedule: [...]
-// }
+
+early.baseMonthlyPayment; // 1578.39
+early.monthsSaved; // 72
+early.interestSaved; // 59261.55
+early.schedule; // one entry for each month
 ```
 
-#### FIRE Number (v1.5.0)
-
-Calculate the savings target for financial independence, then the years needed to reach it.
+### FIRE number
 
 ```ts
-const fire = fireNumber({ annualSpend: 40_000, withdrawalRate: 4 });
-// -> { target: 1_000_000, monthlyIncome: 3_333.33, ... }
+import { fireNumber, yearsToFire } from "@jdizm/finance-calculator";
 
-const years = yearsToFire({
+const fire = fireNumber({ annualSpend: 40_000, withdrawalRate: 4 });
+
+fire.target; // 1000000
+
+yearsToFire({
   currentSavings: 50_000,
   annualContribution: 20_000,
   annualReturn: 7,
-  target: fire.target,
-});
-// -> 19.85
+  target: fire.target
+}); // 19.85
 ```
 
-The newer calculators (`savingsGoal`, `earlyPayoff`, `fireNumber`) accept rates as either percentage (`6`) or decimal (`0.06`) and normalise internally via `toDecimalRate`. The older calculators (`compoundInterestPerPeriod`, `mortgageCalculator`) treat rates as percentages only (e.g. pass `6`, not `0.06`).
+The default `withdrawalRate` is `4`.
 
-### Building with Typescript
+[`types/calculator.ts`](types/calculator.ts) has every option and result field.
 
-[Only certain tsconfig.json fields are respected when building with esbuild.](https://esbuild.github.io/content-types/#tsconfig-json)
+## Known problems
 
-#### tsconfig.json
+### Rates below 1%
 
-```json
-"target": "es2022", // recommended over ESNext
-"module": "preserve", // added in ts 5.4 and implies "moduleResolution": "bundler"
+`compoundInterestPerPeriod` and the interest-only mortgage read a rate below `1` as a decimal, so `0.5` means 50%. For 0.5%, pass `0.005`.
+
+The other functions always read a percentage, so for them `0.5` means 0.5%.
+
+### Yearly rise in contributions
+
+Do not use `contributionPerAnnumChange` with more than one payment a year. From the second year it raises the payment in every period, when it must do so once a year. The result is much too high. `totalInvestment` is also wrong when you set this option.
+
+### Type errors about vite
+
+The published types refer to `vite`. If TypeScript reports `Cannot find module 'vite'`, set `skipLibCheck` to `true` in your `tsconfig.json`.
+
+## Development
+
+You need Node.js 24 and npm.
+
+```bash
+git clone https://github.com/JDIZM/compound-interest.git
+cd compound-interest
+npm install
+npm test
+npm run build
 ```
 
-#### References
+The build goes to `dist/`. Before you open a pull request, also run `npm run lint`, `npm run format:check` and `npm run tsc:check`. [AGENTS.md](AGENTS.md) has the code layout and the release steps.
 
-- https://www.totaltypescript.com/tsconfig-cheat-sheet
-- https://www.typescriptlang.org/tsconfig/#module
-- https://www.typescriptlang.org/tsconfig/#preserve
-- https://evertpot.com/universal-commonjs-esm-typescript-packages/
-- https://janessagarrow.com/blog/typescript-and-esbuild/
-- https://github.com/microsoft/TypeScript/wiki/Node-Target-Mapping
+## Licence
+
+ISC, as `package.json` says.
