@@ -65,6 +65,16 @@ describe("mortgageCalculator", () => {
     expect(result.monthlyRepayment).toBe(450);
   });
 
+  it("reads an interest-only rate of 0.5 as 0.5%", () => {
+    const result = mortgageCalculator(
+      { homeValue: 150_000, deposit: 15_000, interestRate: 0.5, years: 25 },
+      "interestOnly"
+    );
+
+    // 135000 * 0.005 = 675 a year, and 675 / 12 = 56.25 a month
+    expect(result).toMatchObject({ interestPayments: { yearly: 675, monthly: 56.25, period: 56.25 } });
+  });
+
   describe("input validation", () => {
     const valid = { homeValue: 150_000, deposit: 15_000, interestRate: 6, years: 25 };
 

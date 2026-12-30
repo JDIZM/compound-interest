@@ -4,6 +4,8 @@ const { Generator } = npmdts;
 
 new Generator({
   entry: "./index.ts",
+  // Only the library's own files: the config files would pull vite into the published types.
+  tsc: "-p tsconfig.types.json",
   output: "./dist/index.d.ts"
 }).generate();
 

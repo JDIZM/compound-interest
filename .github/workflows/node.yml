@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [22, 24]
+        node-version: [22, 24, 26]
     steps:
       - uses: actions/checkout@v7
       - uses: volta-cli/action@v5
@@ -23,3 +23,4 @@ jobs:
       - run: npm run tsc:check
       - run: npm run test
       - run: npm run build
+      - run: npm run test:types
