@@ -49,12 +49,13 @@ CI (`.github/workflows/node.yml`) runs the same on Node 22/24/26 for every PR, t
 
 ## Release flow (npm publish is automated)
 
-1. Do the work on a feature branch; update `CHANGELOG.md`.
+1. Do the work on a feature branch; update `CHANGELOG.md`, with the release date.
 2. **Do not pre-bump `package.json`** — the release workflow owns the version bump.
 3. Merge the PR to `main`.
 4. `gh release create vX.Y.Z --target main --generate-notes`.
 5. `.github/workflows/release.yml` triggers on the published release: it tests/builds, runs
-   `npm version X.Y.Z` against `main`, commits the bump, and `npm publish`es using the
-   `NPM_TOKEN` secret.
+   `npm version X.Y.Z` against `main`, commits the bump, and `npm publish`es with npm
+   [trusted publishing](https://docs.npmjs.com/trusted-publishers). npm accepts only this repository
+   and the file name `release.yml`, so do not rename the workflow.
 
 No manual `npm publish` is needed.

@@ -25,6 +25,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     needs: test-and-build
+    permissions:
+      contents: write # push the version bump
+      id-token: write # publish to npm with trusted publishing, so no token is stored
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,5 +72,3 @@ jobs:
 
       - name: Publish to npm
         run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
