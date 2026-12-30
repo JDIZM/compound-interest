@@ -7,11 +7,11 @@
 
 A TypeScript library for compound interest, mortgages, savings goals, early mortgage payoff and FIRE numbers. FIRE means "financial independence, retire early".
 
-It is for developers who want these figures in an app and do not want to write the formulas. It works in the browser and in Node.js 20 or newer. It has no runtime dependencies.
+It is for developers who want these figures in an app and do not want to write the formulas. It works in the browser and in Node.js 22 or newer. It has no runtime dependencies.
 
 Try it on the demo site: [financecalculator.dev](https://www.financecalculator.dev/) ([source](https://github.com/JDIZM/finance-calculator)).
 
-**Status:** published on npm as `@jdizm/finance-calculator`. The [releases](https://github.com/JDIZM/compound-interest/releases) list each version. Read the [known problems](#known-problems) before you use `compoundInterestPerPeriod`.
+**Status:** published on npm as `@jdizm/finance-calculator`. The [releases](https://github.com/JDIZM/compound-interest/releases) list each version. Version 2 changes some results. Read the [changelog](CHANGELOG.md) before you upgrade.
 
 The results are estimates. The library does not include tax or fees, and it does not give financial advice.
 
@@ -52,7 +52,7 @@ With CommonJS, use `const { mortgageCalculator } = require("@jdizm/finance-calcu
 | [`fireNumber`](#fire-number) | The savings target for a yearly spend |
 | [`yearsToFire`](#fire-number) | The years that you need to reach that target |
 
-Pass a rate as a percentage: `6` means 6%. For a rate below 1%, read [Rates below 1%](#rates-below-1) first.
+Pass a rate as a percentage: `6` means 6%, and `0.5` means 0.5%. Version 1.5.0 and older read a rate below 1 as a decimal in `compoundInterestPerPeriod` and the interest-only mortgage, so there `0.5` means 50%.
 
 Most functions throw an error for a value that is out of range, such as a negative deposit. `compoundInterestPerPeriod` accepts even negative amounts. Do not rely on a function to catch `NaN`, which an empty form field can give. Some return `NaN` or a wrong result without an error. Make sure that each value is a valid number before you call a function.
 
@@ -123,7 +123,7 @@ For a loan that you pay back, set `debtRepayment.type` to `"repayment"`.
 | `currentPositionInYears` | Optional. The year that `currentBalance` reports |
 | `amountPerAnnum` | For `"contribution"`: the total that you add in a year |
 | `accrualOfPaymentsPerAnnum` | For `"contribution"`: set it to `true` to earn interest on the added payments. Without it, only the principal earns interest |
-| `contributionPerAnnumChange` | Do not use it yet. Read [Yearly rise in contributions](#yearly-rise-in-contributions) |
+| `contributionPerAnnumChange` | For `"contribution"`: the percentage that the payment rises by each year, from year 2. A negative number lowers it |
 | `debtRepayment` | For `"debtRepayment"`: the `interestRate` of the loan, and its `type` |
 
 If `accrualOfPaymentsPerAnnum` is `true`, interest compounds each period. If not, it compounds once a year.
@@ -210,26 +210,6 @@ The default `withdrawalRate` is `4`.
 
 [`types/calculator.ts`](types/calculator.ts) has every option and result field.
 
-## Known problems
-
-### Rates below 1%
-
-`compoundInterestPerPeriod` and the interest-only mortgage read a rate below `1` as a decimal, so `0.5` means 50%. For 0.5%, pass `0.005`.
-
-The other functions always read a percentage, so for them `0.5` means 0.5%. The `interestRate` of a `"repayment"` loan in `debtRepayment` is also always a percentage.
-
-### Yearly rise in contributions
-
-Do not use `contributionPerAnnumChange` with more than one payment a year. From the second year it raises the payment in every period, when it must do so once a year. The result is much too high. `totalInvestment` is also wrong when you set this option.
-
-### Monthly payment of a loan
-
-For a `"repayment"` loan, `monthlyRepaymentAmount` is correct only when `paymentsPerAnnum` is `12`. The default is `1`, and it gives a figure that is much too high.
-
-### Type errors about vite
-
-The published types refer to `vite`. If TypeScript reports `Cannot find module 'vite'`, set `skipLibCheck` to `true` in your `tsconfig.json`.
-
 ## Development
 
 You need Node.js 24 and npm.
@@ -242,8 +222,8 @@ npm test
 npm run build
 ```
 
-The build goes to `dist/`. Before you open a pull request, also run `npm run lint`, `npm run format:check` and `npm run tsc:check`. [AGENTS.md](AGENTS.md) has the code layout and the release steps.
+The build goes to `dist/`. Before you open a pull request, also run `npm run lint`, `npm run format:check` and `npm run tsc:check`. After a build, `npm run test:types` checks the published types in an empty project. [AGENTS.md](AGENTS.md) has the code layout and the release steps.
 
 ## Licence
 
-ISC, as `package.json` says.
+[ISC](LICENSE)

@@ -3,13 +3,13 @@ import { PMT, calcInterestPayments, compoundInterestOverYears, compoundInterestP
 import type { IOptions } from "../types/calculator";
 
 describe("compoundInterestOverYears", () => {
-  it("should calc interest with a decimal rate over 1 year", () => {
-    const result = compoundInterestOverYears(100, 0.1, 1);
+  it("should calc interest with a percentage over 1 year", () => {
+    const result = compoundInterestOverYears(100, 10, 1);
 
     expect(result).toBe(110.00000000000001);
   });
-  it("should calc interest with a decimal rate over multiple years", () => {
-    const result = compoundInterestOverYears(100, 0.1, 2);
+  it("should calc interest with a 10% rate over multiple years", () => {
+    const result = compoundInterestOverYears(100, 10, 2);
 
     expect(result).toBe(121.00000000000001);
   });
@@ -17,6 +17,41 @@ describe("compoundInterestOverYears", () => {
     const result = compoundInterestOverYears(250_000, 7.8, 29);
 
     expect(result).toBe(2207415.4267796557);
+  });
+});
+
+describe("rates below 1%", () => {
+  it("reads 0.5 as 0.5% for a yearly multiplier", () => {
+    // 1000 * 1.005^10 = 1051.14013204
+    expect(compoundInterestOverYears(1_000, 0.5, 10)).toBeCloseTo(1051.14, 2);
+  });
+
+  it("reads 0.5 as 0.5% for interest payments", () => {
+    // 135000 * 0.005 = 675 a year, and 675 / 12 = 56.25 a month
+    expect(calcInterestPayments(135_000, 0.5, 12)).toMatchObject({ yearly: 675, monthly: 56.25, period: 56.25 });
+  });
+
+  it("reads 0.5 as 0.5% for growth", () => {
+    const result = compoundInterestPerPeriod({ type: "lumpSum", principal: 1_000, rate: 0.5, years: 10 });
+
+    // 1000 * 1.005^10 = 1051.14013204
+    expect(result.endBalance).toBeCloseTo(1051.14, 2);
+  });
+
+  it("reads 0.5 as 0.5% with monthly contributions", () => {
+    const result = compoundInterestPerPeriod({
+      type: "contribution",
+      principal: 5_000,
+      rate: 0.5,
+      years: 25,
+      paymentsPerAnnum: 12,
+      amountPerAnnum: 6_000,
+      accrualOfPaymentsPerAnnum: true
+    });
+
+    // 300 steps of balance = (balance + 500) * (1 + 0.005 / 12), from 5000, give 165474.90.
+    // The library rounds its balance to pennies each year, so allow 5p.
+    expect(Math.abs(result.endBalance - 165_474.9)).toBeLessThan(0.05);
   });
 });
 
@@ -327,6 +362,22 @@ describe("compoundInterestPerPeriod", () => {
     });
   });
 
+  describe("monthlyRepaymentAmount", () => {
+    it.each([undefined, 1, 4, 12])("is a monthly figure when paymentsPerAnnum is %s", (paymentsPerAnnum) => {
+      const result = compoundInterestPerPeriod({
+        type: "debtRepayment",
+        principal: 250_000,
+        rate: 4,
+        years: 25,
+        paymentsPerAnnum,
+        debtRepayment: { interestRate: 6, type: "repayment" }
+      });
+
+      // 250000 / sum of 1.005^-k for k = 1 to 300 = 1610.7535. Paying that for 300 months at 0.5% leaves 0.
+      expect(result).toHaveProperty("monthlyRepaymentAmount", expect.closeTo(1610.7535, 4));
+    });
+  });
+
   describe("contribution", () => {
     describe('when "accrualOfPaymentsPerAnnum" is false', () => {
       it("should calculate an invested principal with monthly contributions over a single year", () => {
@@ -632,6 +683,57 @@ describe("compoundInterestPerPeriod", () => {
           investmentType: "contribution"
         })
       );
+    });
+  });
+
+  describe("contributionPerAnnumChange with more than one payment a year", () => {
+    const options: IOptions = {
+      type: "contribution",
+      principal: 500,
+      rate: 3.4,
+      years: 10,
+      paymentsPerAnnum: 12,
+      amountPerAnnum: 6_000,
+      contributionPerAnnumChange: 2
+    };
+    // Paid in: 500 + 6000 * (1.02^10 - 1) / 0.02 = 66198.33
+    const paidIn = 66_198.33;
+
+    it("raises the payment once a year when contributions earn interest", () => {
+      const result = compoundInterestPerPeriod({ ...options, accrualOfPaymentsPerAnnum: true });
+
+      // With i = 0.034 / 12 and q = (1 + i)^12, payments at the start of each month grow to
+      // 500 * q^10 + 500 * (1 + i) * (q - 1) / i * sum of 1.02^k * q^(9 - k) for k = 0 to 9 = 78608.22.
+      // The library rounds its balance to pennies each year, so allow 5p.
+      expect(Math.abs(result.endBalance - 78_608.22)).toBeLessThan(0.05);
+      expect(result.totalInvestment).toBeCloseTo(paidIn, 2);
+      expect(Math.abs(result.totalInvestment + result.totalInterest - result.endBalance)).toBeLessThan(0.05);
+    });
+
+    it("raises the payment once a year when contributions do not earn interest", () => {
+      const result = compoundInterestPerPeriod(options);
+
+      // 500 * 1.034^10 + 6000 * (1.02^10 - 1) / 0.02 = 66396.84
+      expect(result.endBalance).toBeCloseTo(66_396.84, 2);
+      expect(result.totalInvestment).toBeCloseTo(paidIn, 2);
+    });
+
+    it("lowers the payment once a year when the change is negative", () => {
+      const result = compoundInterestPerPeriod({ ...options, years: 2, contributionPerAnnumChange: -10 });
+
+      // 500 + 6000 + 5400
+      expect(result.totalInvestment).toBeCloseTo(11_900, 2);
+    });
+
+    it("lowers the payment once a year when contributions earn interest", () => {
+      const result = compoundInterestPerPeriod({
+        ...options,
+        contributionPerAnnumChange: -10,
+        accrualOfPaymentsPerAnnum: true
+      });
+
+      // 120 steps of balance = (balance + 500 * 0.9^year) * (1 + 0.034 / 12), from 500, give 48655.70.
+      expect(Math.abs(result.endBalance - 48_655.7)).toBeLessThan(0.05);
     });
   });
 

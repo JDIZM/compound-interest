@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.0.0 — unreleased
+
+These fixes change results. Check your code before you upgrade.
+
+Changed results:
+
+- **Rates below 1.** `compoundInterestPerPeriod`, `compoundInterestOverYears`, `calcInterestPayments` and the interest-only `mortgageCalculator` now always read a rate as a percentage, like the other functions. `0.5` means 0.5%; it was read as 50%. This includes negative rates, and the `interestRate` of an `"interestOnly"` loan in `debtRepayment`. If you pass a decimal such as `0.06` for 6%, pass `6` instead. This change does not affect rates of 1 or more.
+- **Yearly rise in contributions.** `contributionPerAnnumChange` now changes the payment once a year, from year 2. It was applied in every period, so with more than one payment a year a rise gave results that were much too high, and a fall gave results that were too low. 500 to start, 500 at the start of each month plus 2% a year, at 3.4% for 10 years now gives 78,608.22, not 221,447.23.
+- `contributionPerAnnumChange` now also applies when `accrualOfPaymentsPerAnnum` is not `true`. The end balance ignored it.
+- `totalInvestment` is now the starting amount plus every payment when `contributionPerAnnumChange` is set.
+- **Monthly payment of a loan.** `monthlyRepaymentAmount` is now a monthly figure for every value of `paymentsPerAnnum`. It was correct only for `12`. 250,000 at 6% for 25 years with the default now gives 1,610.75, not 10,662.96.
+
+Fixed:
+
+- The published types no longer refer to `vite` or `typescript-eslint`, so they work with `skipLibCheck` off.
+
+Changed:
+
+- Node.js 22 or newer. Node.js 20 reached its end of life in April 2026, and the test tools no longer support it.
+- Added the ISC licence file.
+
 ## 1.5.0 — 2026-04-21
 
 Added:

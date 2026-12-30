@@ -1,11 +1,8 @@
 import type { IOptions, CompoundInterestResult, InvestmentType, DebtRepaymentResult } from "../types/calculator";
+import { toDecimalRate } from "./helpers";
 
 export const compoundInterestOverYears = (principal: number, rate: number, years: number): number => {
-  if (rate >= 1) {
-    rate = rate / 100;
-  }
-
-  const multiplier = Math.pow(1 + rate, years);
+  const multiplier = Math.pow(1 + toDecimalRate(rate), years);
 
   return principal * multiplier;
 };
@@ -43,20 +40,22 @@ export const PMT = (mir: number, nper: number, pv: number, fv = 0, type: 0 | 1) 
   return (mir * (pv * Math.pow(1 + mir, nper) + fv)) / ((1 + mir * type) * (Math.pow(1 + mir, nper) - 1));
 };
 
+const calcTotalContributions = (amountPerAnnum: number, years: number, contributionPerAnnumChange: number) => {
+  if (!contributionPerAnnumChange) return amountPerAnnum * years;
+
+  let total = 0;
+  for (let i = 0; i < years; i++) {
+    total += amountPerAnnum * Math.pow(1 + contributionPerAnnumChange / 100, i);
+  }
+  return total;
+};
+
 export const calcTotalInvestment = (options: IOptions, investmentType: InvestmentType) => {
   const { principal, years, paymentsPerAnnum = 1 } = options;
 
   if (investmentType === "contribution" && "amountPerAnnum" in options) {
     const { amountPerAnnum = 0, contributionPerAnnumChange = 0 } = options;
-    // Adjust annual contributions if contributionPerAnnumChange rate provided
-    if (contributionPerAnnumChange > 0) {
-      let repaymentWithAnnualChange = amountPerAnnum;
-      for (let i = 1; i < years; i++) {
-        repaymentWithAnnualChange += (repaymentWithAnnualChange * contributionPerAnnumChange) / 100 + amountPerAnnum;
-      }
-      return principal * years + repaymentWithAnnualChange;
-    }
-    return principal + amountPerAnnum * years;
+    return principal + calcTotalContributions(amountPerAnnum, years, contributionPerAnnumChange);
   }
 
   if ("debtRepayment" in options) {
@@ -74,11 +73,7 @@ export const calcTotalInvestment = (options: IOptions, investmentType: Investmen
 };
 
 export const calcInterestPayments = (principal: number, interestRate: number, paymentsPerAnnum: number) => {
-  let rateOfBorrowing = interestRate;
-  // if rate is provided as a percentage, convert to decimal
-  if (rateOfBorrowing >= 1) {
-    rateOfBorrowing = rateOfBorrowing / 100;
-  }
+  const rateOfBorrowing = toDecimalRate(interestRate);
   return {
     yearly: principal * rateOfBorrowing,
     monthly: (principal * rateOfBorrowing) / 12,
@@ -137,11 +132,11 @@ export const calcInterestPayments = (principal: number, interestRate: number, pa
  *  });
  */
 export const compoundInterestPerPeriod = (options: IOptions): CompoundInterestResult => {
-  let { rate } = options;
+  const rate = toDecimalRate(options.rate);
   const { type: investmentType, principal, years, paymentsPerAnnum = 1, currentPositionInYears } = options;
 
   let amountPerAnnum = 0;
-  let contributionPerAnnumChange;
+  let contributionPerAnnumChange = 0;
   let accrualOfPaymentsPerAnnum = false;
 
   if ("amountPerAnnum" in options && options.amountPerAnnum && options.amountPerAnnum > 0) {
@@ -154,11 +149,6 @@ export const compoundInterestPerPeriod = (options: IOptions): CompoundInterestRe
 
   if ("contributionPerAnnumChange" in options && options.contributionPerAnnumChange !== undefined) {
     contributionPerAnnumChange = options.contributionPerAnnumChange;
-  }
-
-  // if rate is provided as a percentage, convert to decimal
-  if (rate >= 1) {
-    rate = rate / 100;
   }
 
   if ("debtRepayment" in options) {
@@ -180,6 +170,7 @@ export const compoundInterestPerPeriod = (options: IOptions): CompoundInterestRe
 
   let prevBalance: number = principal;
   let currentBalance: number = principal;
+  let contributionThisYear = amountPerAnnum;
 
   for (let i = 0; i < years; i++) {
     const monthlyBalance: number[] = [];
@@ -194,6 +185,9 @@ export const compoundInterestPerPeriod = (options: IOptions): CompoundInterestRe
       prevBalance = result;
     }
 
+    // Adjust contributions once a year, from the 2nd year
+    if (i >= 1 && contributionPerAnnumChange) contributionThisYear *= 1 + contributionPerAnnumChange / 100;
+
     const interestThisYear = prevBalance * rate;
     const interestParts: number[] = [];
 
@@ -201,13 +195,9 @@ export const compoundInterestPerPeriod = (options: IOptions): CompoundInterestRe
 
     for (let p = 0; p < paymentsPerAnnum; p++) {
       if (accrualOfPaymentsPerAnnum) {
-        // Adjust contributions only from the 2nd year
-        if (i >= 1 && contributionPerAnnumChange) {
-          amountPerAnnum = amountPerAnnum * (1 + contributionPerAnnumChange / 100);
-        }
-        const newBalanceWithAccrual = prevBalance + amountPerAnnum / paymentsPerAnnum;
+        const newBalanceWithAccrual = prevBalance + contributionThisYear / paymentsPerAnnum;
         const interest = newBalanceWithAccrual * ratePerPeriod;
-        prevBalance = prevBalance + interest + amountPerAnnum / paymentsPerAnnum;
+        prevBalance = prevBalance + interest + contributionThisYear / paymentsPerAnnum;
         interestParts.push(interest);
       } else {
         const interest = interestThisYear / paymentsPerAnnum;
@@ -247,7 +237,7 @@ export const compoundInterestPerPeriod = (options: IOptions): CompoundInterestRe
 
       return result;
     } else {
-      const contributionTotal = amountPerAnnum * years;
+      const contributionTotal = calcTotalContributions(amountPerAnnum, years, contributionPerAnnumChange);
       return principal * multiplierTotal + contributionTotal;
     }
   }
@@ -293,7 +283,7 @@ export const compoundInterestPerPeriod = (options: IOptions): CompoundInterestRe
         totalEquity: endBalance,
         remainingDebt: 0,
         totalDebtPaid: totalInvestment - principal,
-        monthlyRepaymentAmount: PMT(options.debtRepayment.interestRate / 100 / 12, totalPayments, principal, 0, 0),
+        monthlyRepaymentAmount: PMT(options.debtRepayment.interestRate / 100 / 12, years * 12, principal, 0, 0),
         netInvestment: endBalance - totalInvestment
       };
       return resultWithDebt;

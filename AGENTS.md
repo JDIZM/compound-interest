@@ -24,10 +24,11 @@ npm run lint         # eslint, --max-warnings 4
 npm run format:check # prettier check
 npm run tsc:check    # type-check, no emit
 npm run build        # tsc:check then bundle to dist/ via build.mjs
+npm run test:types   # check the packed types in an empty project (build first)
 ```
 
 Run `npm test`, `npm run lint`, `npm run format:check`, and `npm run tsc:check` before pushing —
-CI (`.github/workflows/node.yml`) runs the same on Node 20/22/24 for every PR.
+CI (`.github/workflows/node.yml`) runs the same on Node 22/24/26 for every PR, then builds and runs `npm run test:types`.
 
 ## Layout
 
@@ -39,12 +40,12 @@ CI (`.github/workflows/node.yml`) runs the same on Node 20/22/24 for every PR.
 
 ## Conventions
 
-- **Rates are percentages.** `savingsGoal`, `earlyPayoff`, and `fireNumber` normalise via
-  `toDecimalRate` (always `÷100`): pass `6` for 6%, `0.5` for 0.5%. The older
-  `compoundInterestPerPeriod` / `mortgageCalculator` keep their own inline percentage handling.
+- **Rates are percentages.** Every public calculator divides by 100: pass `6` for 6%, `0.5` for 0.5%.
+  Never guess the unit from the size of the number. `PMT` is the exception: it takes a decimal
+  rate for each period.
 - **Calculators throw on invalid input** rather than returning `NaN`/garbage. Guard new edge
   cases (zero/negative rates, non-convergence) explicitly and cover them with tests.
-- Keep coverage high (currently ~76 tests; 100% of functions). Add tests with each fix.
+- Keep coverage high (currently ~89 tests; 100% of functions). Add tests with each fix.
 
 ## Release flow (npm publish is automated)
 
